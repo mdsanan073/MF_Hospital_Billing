@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HOSP-DESK v1.0 — Reception Terminal</title>
+  <style>
+    :root {
+      --navy: #14365d;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --teal: #0d9488;
+      --amber: #d97706;
+      --red: #dc2626;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
+
+    /* Top Telemetry Bar */
+    header {
+      height: 54px; background: var(--navy); color: #fff;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; font-size: 14px; flex-shrink: 0;
+    }
+    .brand { font-weight: 800; font-size: 17px; letter-spacing: 0.5px; }
+    .telemetry { display: flex; gap: 18px; align-items: center; }
+    .stat-pill { background: rgba(255,255,255,0.12); padding: 6px 12px; border-radius: 6px; font-weight: 600; }
+    .stat-pill span { color: #93c5fd; font-weight: 700; }
+
+    /* Main Split Workspace */
+    main { flex: 1; display: grid; grid-template-columns: 42% 58%; gap: 12px; padding: 12px; overflow: hidden; }
+    .pane {
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 14px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+    }
+    .section-title {
+      font-size: 12px; font-weight: 800; text-transform: uppercase;
+      color: var(--navy); letter-spacing: 0.6px; margin-bottom: 6px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* Form Controls */
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    label { font-size: 11px; font-weight: 700; color: var(--muted); display: block; margin-bottom: 3px; }
+    input[type="text"], input[type="number"], input[type="time"], select {
+      width: 100%; padding: 7px 9px; border: 1px solid var(--border);
+      border-radius: 5px; font-size: 13px; font-weight: 600;
+    }
+    input:focus, select:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+
+    /* Service & Referral Toggle Buttons */
+    .btn-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+    .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+    .svc-btn, .ref-btn {
+      padding: 8px 6px; border: 1px solid var(--border); background: #f8fafc;
+      border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer;
+      text-align: center; transition: 0.1s;
+    }
+    .svc-btn small, .ref-btn small { display: block; font-size: 10px; color: var(--muted); font-weight: 500; }
+    .svc-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .svc-btn.active small, .ref-btn.active small { color: #dbeafe; }
+    .ref-btn.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+
+    /* Financials & Commit Bar */
+    .net-banner {
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px;
+      padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; font-weight: 800; font-size: 15px; color: var(--navy);
+    }
+    .commit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-cash {
+      background: var(--green); color: #fff; border: none; padding: 12px;
+      border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer;
+    }
+    .btn-qr {
+      background: var(--blue); color: #fff; border: none; padding: 12px;
+      border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer;
+    }
+    .btn-sm {
+      padding: 5px 10px; font-size: 11px; font-weight: 700; border-radius: 4px;
+      border: 1px solid var(--border); background: #f8fafc; cursor: pointer;
+    }
+
+    /* Right Pane: Live Ledger Table */
+    .table-wrap { flex: 1; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; margin: 8px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      position: sticky; top: 0; background: #e2e8f0; color: var(--text);
+      text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase;
+    }
+    td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; cursor: pointer; }
+    tr.selected { background: #dbeafe !important; }
+    tr.void-row { background: #fee2e2; color: #991b1b; text-decoration: line-through; }
+    .badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 800; }
+    .badge-cash { background: #dcfce7; color: #166534; }
+    .badge-qr { background: #dbeafe; color: #1e40af; }
+    .badge-due { background: #fef3c7; color: #92400e; }
+
+    /* Bottom Action Bars */
+    .action-bar { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding-top: 6px; }
+    .alert-banner {
+      padding: 6px 10px; border-radius: 5px; font-size: 12px; font-weight: 700;
+      margin-bottom: 6px; display: none;
+    }
+
+    /* Blind Till Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.65);
+      display: none; align-items: center; justify-content: center; z-index: 50;
+    }
+    .modal { background: #fff; padding: 20px; border-radius: 8px; width: 400px; }
+  </style>
+</head>
+<body>
+
+  <!-- TOP TELEMETRY BAR -->
+  <header>
+    <div class="brand">HOSP-DESK v1.0</div>
+    <div class="telemetry">
+      <div>Shift User: <strong id="ui-user">REC-AMINA</strong></div>
+      <div class="stat-pill">Patients: <span id="stat-count">0</span></div>
+      <div class="stat-pill">Cash in Drawer: <span id="stat-cash">₹0</span></div>
+      <div class="stat-pill">QR Total: <span id="stat-qr">₹0</span></div>
+      <div class="stat-pill">Pending Dues: <span id="stat-due">₹0</span></div>
+    </div>
+  </header>
+
+  <!-- SPLIT WORKSPACE -->
+  <main>
+    <!-- LEFT PANE: RAPID ENTRY FORM -->
+    <section class="pane">
+      <div>
+        <div id="status-banner" class="alert-banner"></div>
+
+        <!-- 1. PATIENT DETAILS & FORGETAILS -->
+        <div class="section-title">
+          <span>1. Patient Details</span>
+          <div>
+            <label style="display:inline; margin-right:8px;">
+              <input type="checkbox" id="chk-backfill" onchange="toggleBackfill()" /> Late/Backfill Entry
+            </label>
+            <button type="button" class="btn-sm" onclick="fillEmergencyPhone()">Unlisted / Emergency (Alt+U)</button>
+          </div>
+        </div>
+
+        <div class="row-3">
+          <div>
+            <label>Phone (10 Digits)</label>
+            <input type="text" id="inp-phone" maxlength="10" placeholder="9876543210" oninput="onPhoneInput()" autofocus />
+          </div>
+          <div>
+            <label>Patient Full Name</label>
+            <input type="text" id="inp-name" placeholder="Enter patient name" />
+          </div>
+          <div id="backfill-wrap" style="display:none;">
+            <label>Actual Visit Time</label>
+            <input type="time" id="inp-time" />
+          </div>
+        </div>
+
+        <!-- 1B. REFERRED BY TRACKER -->
+        <div class="section-title">
+          <span>1B. Referred By</span>
+          <button type="button" class="btn-sm" onclick="promptNewReferrer()">+ Add External Dr/PRO</button>
+        </div>
+        <div class="btn-grid-3">
+          <button type="button" class="ref-btn active" id="ref-Self" onclick="setReferralMode('Self')">
+            Self / Walk-in <small>Alt+0</small>
+          </button>
+          <button type="button" class="ref-btn" id="ref-Internal" onclick="setReferralMode('Internal')">
+            Internal Doctor <small>Alt+I</small>
+          </button>
+          <button type="button" class="ref-btn" id="ref-External" onclick="setReferralMode('External')">
+            External / PRO <small>Alt+E</small>
+          </button>
+        </div>
+        <div id="ref-select-wrap" style="display:none; margin-bottom:8px;">
+          <select id="sel-referrer"></select>
+        </div>
+
+        <!-- 2. SERVICE SELECTION -->
+        <div class="section-title"><span>2. Service Selection (DPD / Casualty / IPD)</span></div>
+        <label>DPD Consultations (Single Select — F1 to F4)</label>
+        <div class="btn-grid-4">
+          <button type="button" class="svc-btn" data-cat="DPD" data-name="Dr Ikhlas" onclick="selectService(this)">Dr Ikhlas<small>F1 • ₹300</small></button>
+          <button type="button" class="svc-btn" data-cat="DPD" data-name="Dr Santosh" onclick="selectService(this)">Dr Santosh<small>F2 • ₹300</small></button>
+          <button type="button" class="svc-btn" data-cat="DPD" data-name="Dr Nazeer" onclick="selectService(this)">Dr Nazeer<small>F3 • ₹300</small></button>
+          <button type="button" class="svc-btn" data-cat="DPD" data-name="Dr Sanket" onclick="selectService(this)">Dr Sanket<small>F4 • ₹300</small></button>
+        </div>
+
+        <label>Casualty Services (Multi-Select Allowed)</label>
+        <div class="btn-grid-3">
+          <button type="button" class="svc-btn" data-cat="Casualty" data-name="Sutures" onclick="selectService(this)">1: Sutures<small>₹500</small></button>
+          <button type="button" class="svc-btn" data-cat="Casualty" data-name="Dressing" onclick="selectService(this)">2: Dressing<small>₹200</small></button>
+          <button type="button" class="svc-btn" data-cat="Casualty" data-name="ECG" onclick="selectService(this)">3: ECG<small>₹250</small></button>
+          <button type="button" class="svc-btn" data-cat="Casualty" data-name="GRBS" onclick="selectService(this)">4: GRBS<small>₹100</small></button>
+          <button type="button" class="svc-btn" data-cat="Casualty" data-name="Neb" onclick="selectService(this)">5: Nebulizer<small>₹150</small></button>
+          <button type="button" class="svc-btn" data-cat="Casualty" data-name="IM" onclick="selectService(this)">6: IM Inj.<small>₹100</small></button>
+        </div>
+
+        <label>IPD Events (Single Select)</label>
+        <div class="btn-grid-3">
+          <button type="button" class="svc-btn" data-cat="IPD" data-name="Admitted" onclick="selectService(this)">7: Admitted<small>Deposit</small></button>
+          <button type="button" class="svc-btn" data-cat="IPD" data-name="Surgeries" onclick="selectService(this)">8: Surgeries<small>Package</small></button>
+          <button type="button" class="svc-btn" data-cat="IPD" data-name="Discharge" onclick="selectService(this)">9: Discharge<small>Settlement</small></button>
+        </div>
+
+        <!-- 3. FINANCIALS & PARTIAL DUE -->
+        <div class="section-title"><span>3. Financials & Partial Payment</span></div>
+        <div class="row-3">
+          <div>
+            <label>Base Fee (₹)</label>
+            <input type="number" id="inp-base" value="0" oninput="recalcFinancials(true)" />
+          </div>
+          <div>
+            <label>Discount (₹)</label>
+            <input type="number" id="inp-discount" value="0" oninput="recalcFinancials(true)" />
+          </div>
+          <div>
+            <label>Amount Paid Today (₹)</label>
+            <input type="number" id="inp-paid" value="0" oninput="recalcFinancials(false)" />
+          </div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <label>Override / Discount / Due Note (Required if Discount &gt; 0)</label>
+          <input type="text" id="inp-notes" placeholder="e.g., Doctor concession or ₹200 promised tomorrow" />
+        </div>
+      </div>
+
+      <!-- 4. COMMIT BUTTONS -->
+      <div>
+        <div class="net-banner">
+          <span>NET PAYABLE: <span id="lbl-net">₹0</span></span>
+          <span style="font-size:12px; color:var(--amber);">Balance Due: <span id="lbl-due">₹0</span></span>
+        </div>
+        <div class="commit-grid">
+          <button type="button" class="btn-cash" onclick="submitTransaction('Cash')">SAVE CASH (Alt+C)</button>
+          <button type="button" class="btn-qr" onclick="submitTransaction('QR')">SAVE QR (Alt+Q)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANE: LIVE LEDGER & BIFURCATED EXPORTS -->
+    <section class="pane">
+      <div class="section-title">
+        <span>Today's Live Shift Ledger</span>
+        <input type="text" id="inp-search" placeholder="Filter by Phone, Name, or Rec No..." style="width:240px;" oninput="renderLedger()" />
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rec No</th>
+              <th>Time</th>
+              <th>Patient</th>
+              <th>Referred By</th>
+              <th>Dept / Service</th>
+              <th>Paid</th>
+              <th>Due</th>
+              <th>Notes / Audit</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-body"></tbody>
+        </table>
+      </div>
+
+      <div>
+        <div class="action-bar" style="border-top:1px solid var(--border);">
+          <div>
+            <strong style="font-size:12px;">Selected: <span id="lbl-selected">None</span></strong>
+            <button type="button" class="btn-sm" onclick="swapSelectedPayment()">Swap Cash/QR (Alt+S)</button>
+            <button type="button" class="btn-sm" style="color:var(--red);" onclick="voidSelectedEntry()">Void Entry (Alt+V)</button>
+          </div>
+          <div>
+            <button type="button" class="btn-sm" onclick="window.location.href='/api/export/daily'">⬇ Daily Excel</button>
+            <button type="button" class="btn-sm" onclick="window.location.href='/api/export/monthly'">⬇ Monthly Excel (4 Sheets)</button>
+            <button type="button" class="btn-sm" style="background:var(--navy); color:#fff;" onclick="openBlindTillModal()">Close Shift &amp; Count Till</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BLIND TILL RECONCILIATION MODAL -->
+  <div class="modal-backdrop" id="till-modal">
+    <div class="modal">
+      <h3 style="margin-bottom:8px; color:var(--navy);">Blind Shift Till Reconciliation</h3>
+      <p style="font-size:12px; color:var(--muted); margin-bottom:12px;">
+        Count the physical cash notes in the drawer and enter the exact amount below before viewing the system total.
+      </p>
+      <label>Physical Cash Counted in Drawer (₹)</label>
+      <input type="number" id="inp-blind-cash" placeholder="Enter counted cash..." style="margin-bottom:12px;" />
+      <div id="till-result" style="display:none; padding:10px; border-radius:6px; margin-bottom:12px; font-size:13px; font-weight:700;"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn-sm" onclick="closeBlindTillModal()">Close</button>
+        <button type="button" class="btn-sm" style="background:var(--green); color:#fff;" onclick="verifyTillCount()">Verify &amp; Export EOD</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let STATE = { transactions: [], referrers: [], fees: {}, totals: { cash: 0, qr: 0, count: 0, due: 0 } };
+    let SELECTED_CATEGORY = null;
+    let SELECTED_SERVICES = [];
+    let REFERRAL_MODE = "Self";
+    let SELECTED_RECEIPT = null;
+
+    async function loadState() {
+      const res = await fetch("/api/state");
+      STATE = await res.json();
+      document.getElementById("stat-count").textContent = STATE.totals.count;
+      document.getElementById("stat-cash").textContent = `₹${STATE.totals.cash.toFixed(0)}`;
+      document.getElementById("stat-qr").textContent = `₹${STATE.totals.qr.toFixed(0)}`;
+      document.getElementById("stat-due").textContent = `₹${STATE.totals.due.toFixed(0)}`;
+      populateReferrerDropdown();
+      renderLedger();
+    }
+
+    function showBanner(msg, bg = "#dcfce7", color = "#166534") {
+      const el = document.getElementById("status-banner");
+      el.style.display = "block";
+      el.style.background = bg;
+      el.style.color = color;
+      el.textContent = msg;
+      setTimeout(() => { el.style.display = "none"; }, 5000);
+    }
+
+    async function onPhoneInput() {
+      const phone = document.getElementById("inp-phone").value.trim();
+      if (phone.length === 10 && phone !== "0000000000") {
+        const res = await fetch(`/api/patient_lookup?phone=${encodeURIComponent(phone)}`);
+        const data = await res.json();
+        if (data.found) {
+          document.getElementById("inp-name").value = data.patient_name;
+          if (data.pending_due > 0) {
+            showBanner(`Reminder: ${data.patient_name} has an unpaid balance due of ₹${data.pending_due} from a prior visit.`, "#fef3c7", "#92400e");
+          }
+        }
+        document.getElementById("inp-name").focus();
+      }
+    }
+
+    function fillEmergencyPhone() {
+      document.getElementById("inp-phone").value = "0000000000";
+      document.getElementById("inp-name").focus();
+    }
+
+    function toggleBackfill() {
+      const checked = document.getElementById("chk-backfill").checked;
+      document.getElementById("backfill-wrap").style.display = checked ? "block" : "none";
+    }
+
+    function setReferralMode(mode) {
+      REFERRAL_MODE = mode;
+      ["Self", "Internal", "External"].forEach(m => {
+        document.getElementById(`ref-${m}`).classList.toggle("active", m === mode);
+      });
+      const wrap = document.getElementById("ref-select-wrap");
+      wrap.style.display = mode === "Self" ? "none" : "block";
+      populateReferrerDropdown();
+    }
+
+    function populateReferrerDropdown() {
+      const sel = document.getElementById("sel-referrer");
+      sel.innerHTML = "";
+      const filtered = STATE.referrers.filter(r =>
+        REFERRAL_MODE === "Internal" ? r.Category === "Internal_Dr" : r.Category !== "Internal_Dr"
+      );
+      filtered.forEach(r => {
+        const opt = document.createElement("option");
+        opt.value = r.ReferrerID;
+        opt.textContent = `${r.ReferrerName} (${r.Category})`;
+        sel.appendChild(opt);
+      });
+    }
+
+    async function promptNewReferrer() {
+      const name = prompt("Enter External Doctor, Clinic, or PRO Name:");
+      if (!name) return;
+      const phone = prompt("Contact Phone (optional):") || "";
+      const res = await fetch("/api/referrers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, category: "External_GP", phone })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        await loadState();
+        setReferralMode("External");
+        document.getElementById("sel-referrer").value = data.referrer_id;
+      } else {
+        alert(data.error);
+      }
+    }
+
+    function selectService(btn) {
+      const cat = btn.dataset.cat;
+      const name = btn.dataset.name;
+      const fee = STATE.fees[name] ?? 0;
+
+      if (cat === "Casualty" && SELECTED_CATEGORY === "Casualty") {
+        // Toggle multi-select for Casualty
+        const exists = SELECTED_SERVICES.find(s => s.name === name);
+        if (exists) {
+          SELECTED_SERVICES = SELECTED_SERVICES.filter(s => s.name !== name);
+          btn.classList.remove("active");
+        } else {
+          SELECTED_SERVICES.push({ name, fee });
+          btn.classList.add("active");
+        }
+      } else {
+        // Single-select for DPD or IPD (or switching categories)
+        document.querySelectorAll(".svc-btn").forEach(b => b.classList.remove("active"));
+        SELECTED_CATEGORY = cat;
+        SELECTED_SERVICES = [{ name, fee }];
+        btn.classList.add("active");
+      }
+
+      const baseSum = SELECTED_SERVICES.reduce((acc, s) => acc + s.fee, 0);
+      document.getElementById("inp-base").value = baseSum;
+      document.getElementById("inp-discount").value = 0;
+      recalcFinancials(true);
+    }
+
+    function recalcFinancials(resetPaid) {
+      const base = parseFloat(document.getElementById("inp-base").value) || 0;
+      const disc = parseFloat(document.getElementById("inp-discount").value) || 0;
+      const net = Math.max(0, base - disc);
+      if (resetPaid) {
+        document.getElementById("inp-paid").value = net;
+      }
+      const paid = parseFloat(document.getElementById("inp-paid").value) || 0;
+      const due = Math.max(0, net - paid);
+      document.getElementById("lbl-net").textContent = `₹${net.toFixed(0)}`;
+      document.getElementById("lbl-due").textContent = `₹${due.toFixed(0)}`;
+    }
+
+    async function submitTransaction(paymentMethod, forceDuplicate = false) {
+      const baseVal = parseFloat(document.getElementById("inp-base").value) || 0;
+      if (SELECTED_SERVICES.length === 1) {
+        SELECTED_SERVICES[0].fee = baseVal;
+      }
+
+      const payload = {
+        patient_phone: document.getElementById("inp-phone").value,
+        patient_name: document.getElementById("inp-name").value,
+        category: SELECTED_CATEGORY,
+        services: SELECTED_SERVICES,
+        payment_method: paymentMethod,
+        discount: parseFloat(document.getElementById("inp-discount").value) || 0,
+        amount_paid: parseFloat(document.getElementById("inp-paid").value) || 0,
+        referral_type: REFERRAL_MODE,
+        referrer_id: REFERRAL_MODE === "Self" ? null : document.getElementById("sel-referrer").value,
+        is_backfilled: document.getElementById("chk-backfill").checked,
+        custom_visit_time: document.getElementById("inp-time").value,
+        notes: document.getElementById("inp-notes").value,
+        force_duplicate: forceDuplicate
+      };
+
+      const res = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (res.status === 409 && data.duplicate_warning) {
+        if (confirm(data.message)) {
+          return submitTransaction(paymentMethod, true);
+        }
+        return;
+      }
+
+      if (!res.ok) {
+        showBanner(data.error || "Failed to save entry", "#fee2e2", "#991b1b");
+        return;
+      }
+
+      showBanner(`Saved ${data.receipts.join(", ")} (${paymentMethod})`);
+      resetForm();
+      await loadState();
+    }
+
+    function resetForm() {
+      document.getElementById("inp-phone").value = "";
+      document.getElementById("inp-name").value = "";
+      document.getElementById("inp-base").value = 0;
+      document.getElementById("inp-discount").value = 0;
+      document.getElementById("inp-paid").value = 0;
+      document.getElementById("inp-notes").value = "";
+      document.getElementById("chk-backfill").checked = false;
+      toggleBackfill();
+      setReferralMode("Self");
+      SELECTED_CATEGORY = null;
+      SELECTED_SERVICES = [];
+      document.querySelectorAll(".svc-btn").forEach(b => b.classList.remove("active"));
+      recalcFinancials(true);
+      document.getElementById("inp-phone").focus();
+    }
+
+    function renderLedger() {
+      const q = document.getElementById("inp-search").value.toLowerCase();
+      const tbody = document.getElementById("ledger-body");
+      tbody.innerHTML = "";
+
+      STATE.transactions
+        .filter(t =>
+          t.PatientName.toLowerCase().includes(q) ||
+          t.PatientPhone.includes(q) ||
+          t.ReceiptNo.toLowerCase().includes(q)
+        )
+        .forEach(t => {
+          const tr = document.createElement("tr");
+          if (t.IsVoid) tr.classList.add("void-row");
+          if (t.ReceiptNo === SELECTED_RECEIPT) tr.classList.add("selected");
+          tr.onclick = () => {
+            SELECTED_RECEIPT = t.ReceiptNo;
+            document.getElementById("lbl-selected").textContent = t.ReceiptNo;
+            renderLedger();
+          };
+
+          const badgeClass = t.PaymentMethod === "Cash" ? "badge-cash" : "badge-qr";
+          const auditText = [t.IsBackfilled ? "[LATE]" : "", t.Notes, t.LastModifiedNote].filter(Boolean).join(" | ");
+
+          tr.innerHTML = `
+            <td><strong>${t.ReceiptNo}</strong></td>
+            <td>${t.VisitTime}</td>
+            <td>${t.PatientName}<br/><small style="color:var(--muted)">${t.PatientPhone}</small></td>
+            <td><small>${t.ReferralType}:</small><br/>${t.ReferrerName}</td>
+            <td><strong>${t.Category}</strong>: ${t.SubCategory}</td>
+            <td>₹${t.AmountPaid} <span class="badge ${badgeClass}">${t.PaymentMethod}</span></td>
+            <td>${t.BalanceDue > 0 ? `<span class="badge badge-due">₹${t.BalanceDue}</span>` : "-"}</td>
+            <td><small>${auditText}</small></td>
+          `;
+          tbody.appendChild(tr);
+        });
+    }
+
+    async function swapSelectedPayment() {
+      if (!SELECTED_RECEIPT) return alert("Select a row in the ledger first.");
+      await fetch(`/api/transactions/${SELECTED_RECEIPT}/swap`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      await loadState();
+    }
+
+    async function voidSelectedEntry() {
+      if (!SELECTED_RECEIPT) return alert("Select a row in the ledger first.");
+      const reason = prompt(`Enter mandatory audit reason to VOID ${SELECTED_RECEIPT}:`);
+      if (!reason) return;
+      const res = await fetch(`/api/transactions/${SELECTED_RECEIPT}/void`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason })
+      });
+      if (res.ok) await loadState();
+    }
+
+    function openBlindTillModal() {
+      document.getElementById("inp-blind-cash").value = "";
+      document.getElementById("till-result").style.display = "none";
+      document.getElementById("till-modal").style.display = "flex";
+      document.getElementById("inp-blind-cash").focus();
+    }
+
+    function closeBlindTillModal() {
+      document.getElementById("till-modal").style.display = "none";
+    }
+
+    function verifyTillCount() {
+      const counted = parseFloat(document.getElementById("inp-blind-cash").value);
+      if (isNaN(counted)) return alert("Please enter the physical cash counted.");
+      const expected = STATE.totals.cash;
+      const diff = counted - expected;
+      const resBox = document.getElementById("till-result");
+      resBox.style.display = "block";
+      if (diff === 0) {
+        resBox.style.background = "#dcfce7";
+        resBox.style.color = "#166534";
+        resBox.textContent = `MATCH PERFECT: Expected ₹${expected}, Counted ₹${counted}. Downloading Daily Excel...`;
+      } else {
+        resBox.style.background = "#fef3c7";
+        resBox.style.color = "#92400e";
+        resBox.textContent = `DISCREPANCY: System Expected ₹${expected}, Counted ₹${counted} (Variance: ₹${diff}). Downloading Daily Excel...`;
+      }
+      setTimeout(() => { window.location.href = "/api/export/daily"; }, 1200);
+    }
+
+    // Global Keyboard Shortcuts for Sub-8-Second Reception Workflow
+    window.addEventListener("keydown", (e) => {
+      const fMap = { F1: "Dr Ikhlas", F2: "Dr Santosh", F3: "Dr Nazeer", F4: "Dr Sanket" };
+      if (fMap[e.key]) {
+        e.preventDefault();
+        const btn = document.querySelector(`.svc-btn[data-name="${fMap[e.key]}"]`);
+        if (btn) selectService(btn);
+      }
+      if (e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === "c") { e.preventDefault(); submitTransaction("Cash"); }
+        if (k === "q") { e.preventDefault(); submitTransaction("QR"); }
+        if (k === "u") { e.preventDefault(); fillEmergencyPhone(); }
+        if (k === "s") { e.preventDefault(); swapSelectedPayment(); }
+        if (k === "v") { e.preventDefault(); voidSelectedEntry(); }
+        if (k === "0") { e.preventDefault(); setReferralMode("Self"); }
+        if (k === "i") { e.preventDefault(); setReferralMode("Internal"); }
+        if (k === "e") { e.preventDefault(); setReferralMode("External"); }
+      }
+    });
+
+    loadState();
+  </script>
+</body>
+</html>

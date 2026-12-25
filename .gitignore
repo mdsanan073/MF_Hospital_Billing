@@ -1,0 +1,9 @@
+﻿hospital.db
+hospital.db-wal
+hospital.db-shm
+*.xlsx
+build/
+dist/
+__pycache__/
+*.spec
+_update.bat
